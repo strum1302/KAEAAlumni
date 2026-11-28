@@ -9,6 +9,7 @@ import ArticleContent from '../components/common/ArticleContent'
 import { useTableEditing, TableInsertButton } from '../components/common/TableTools'
 import MembersOnlyBadge from '../components/common/MembersOnlyBadge'
 import type { ArticleDetail } from '../types'
+import { displayAuthorName } from '../utils/author'
 
 export default function ArticleDetailPage() {
   const { category, id } = useParams<{ category: string; id: string }>()
@@ -107,7 +108,7 @@ export default function ArticleDetailPage() {
     if (!commentText.trim() || !member) return
     setPostingComment(true)
     try {
-      const authorName = `${member.name} (${member.entryYear} ${member.major})`
+      const authorName = member.name
       await articlesApi.addComment(article.id, { authorName, content: commentText })
       setCommentText('')
       refetch()
@@ -154,7 +155,7 @@ export default function ArticleDetailPage() {
             )}
           </div>
           <div className="text-xs text-gray-400 mb-6">
-            {article.authorName} · {format(new Date(article.createdAt), 'yyyy.MM.dd')} · 조회 {article.viewCount}
+            {displayAuthorName(article.authorName)} · {format(new Date(article.createdAt), 'yyyy.MM.dd')} · 조회 {article.viewCount}
           </div>
           <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-6 text-sm text-gray-700 leading-relaxed">
             <ArticleContent content={article.content} />
@@ -235,7 +236,7 @@ export default function ArticleDetailPage() {
               {article.comments.map((c) => (
                 <div key={c.id} className="bg-white border border-gray-100 rounded-lg p-3">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-medium text-gray-600">{c.authorName}</span>
+                    <span className="text-xs font-medium text-gray-600">{displayAuthorName(c.authorName)}</span>
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-gray-400">{format(new Date(c.createdAt), 'yyyy.MM.dd HH:mm')}</span>
                       {member && (member.id === c.memberId || member.role === 'OFFICER' || member.role === 'ADMIN') && (

@@ -11,6 +11,7 @@ import MembersOnlyBadge from '../components/common/MembersOnlyBadge'
 import Pagination from '../components/common/Pagination'
 import SubPageBanner from '../components/SubPageBanner'
 import type { ArticleCategory, ArticleList, PagedResult } from '../types'
+import { displayAuthorName } from '../utils/author'
 
 type TabKey = ArticleCategory | 'ALL'
 
@@ -94,8 +95,8 @@ export default function CommunityPage() {
     e.preventDefault()
     if (activeCategory === 'ALL') return
     try {
-      // 작성자 이름 옆에 (입학연도 학과)를 함께 표기해, 목록/상세 어디서나 누가 쓴 글인지 바로 알 수 있게 합니다.
-      const authorName = member ? `${member.name} (${member.entryYear} ${member.major})` : '익명'
+      // 작성자는 이름만 저장·표시합니다 (예전 글의 "(입학연도 학과)"는 displayAuthorName에서 잘라냄).
+      const authorName = member ? member.name : '익명'
       await articlesApi.create({
         category: activeCategory, title: form.title, content: form.content, authorName,
         membersOnly: canSetMembersOnly && form.membersOnly,
@@ -200,7 +201,7 @@ export default function CommunityPage() {
                 <span className="truncate">{a.title}</span>
               </span>
               <span className="flex items-center gap-1.5 text-xs text-gray-400 shrink-0">
-                <span className="whitespace-nowrap">{a.authorName} · {format(new Date(a.createdAt), 'yyyy.MM.dd')}</span>
+                <span className="whitespace-nowrap">{displayAuthorName(a.authorName)} · {format(new Date(a.createdAt), 'yyyy.MM.dd')}</span>
                 <span className="px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500 text-[10px] font-medium">
                   조회 {a.viewCount}
                 </span>
