@@ -1,3 +1,4 @@
+using KAEAAlumni.API.Authorization;
 using KAEAAlumni.Application.DTOs;
 using KAEAAlumni.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -47,6 +48,7 @@ public class AuthController : ControllerBase
 
     // 인증 메일 재전송 (로그인한 본인)
     [Authorize]
+    [AllowPending]
     [HttpPost("resend-verification")]
     public async Task<IActionResult> ResendVerification()
     {
@@ -56,6 +58,7 @@ public class AuthController : ControllerBase
     }
 
     [Authorize]
+    [AllowPending]
     [HttpGet("me")]
     public IActionResult Me()
     {

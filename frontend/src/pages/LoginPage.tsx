@@ -17,7 +17,11 @@ export default function LoginPage() {
     try {
       const { data } = await authApi.login({ email, password })
       setAuth(data.member, data.accessToken, data.refreshToken)
-      toast.success(`${data.member.name} 님, 환영합니다.`)
+      if (data.member.status === 'PENDING') {
+        toast(`${data.member.name} 님의 교우 명부 등록은 관리자 승인 대기 중입니다.`)
+      } else {
+        toast.success(`${data.member.name} 님, 환영합니다.`)
+      }
       navigate('/')
     } catch (err: any) {
       toast.error(err?.response?.data?.message || '로그인에 실패했습니다.')

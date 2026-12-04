@@ -1,6 +1,9 @@
 // ── Auth / Member ─────────────────────────────────────────
 export type MemberRole = 'MEMBER' | 'YT' | 'OFFICER' | 'ADMIN'
 
+// 교우 명부 등록 승인 상태 — 값이 없으면(예전 로그인 정보) 승인된 회원으로 취급
+export type MemberStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+
 export interface Member {
   id: string
   name: string
@@ -20,6 +23,7 @@ export interface Member {
   officerTitle?: string
   photoUrl?: string | null
   emailVerified: boolean
+  status?: MemberStatus
 }
 
 export interface Officer {
@@ -146,7 +150,7 @@ export interface PaymentSummary {
 
 // ── Email (발송 이력) ─────────────────────────────────────
 export type EmailTarget = 'ALL' | 'RSVP' | 'NOT_RSVP'
-export type EmailKind = 'EVENT_NOTIFY' | 'ARTICLE_NOTIFY' | 'SIGNUP_VERIFY' | 'NEW_MEMBER_ADMIN_NOTIFY' | 'PASSWORD_RESET' | 'MANUAL'
+export type EmailKind = 'EVENT_NOTIFY' | 'ARTICLE_NOTIFY' | 'SIGNUP_VERIFY' | 'NEW_MEMBER_ADMIN_NOTIFY' | 'MEMBER_APPROVED' | 'PASSWORD_RESET' | 'MANUAL'
 
 export interface EmailBatch {
   id: string

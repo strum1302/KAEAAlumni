@@ -13,6 +13,16 @@ public enum MemberRole
     ADMIN = 3     // 시스템 최고 관리자
 }
 
+// ── 교우 명부 등록 승인 상태 (members.status) ───────────
+// 신규 등록 시 PENDING → 관리자(ADMIN)가 승인(APPROVED) 또는 거절(REJECTED).
+// 기존 회원은 DB DEFAULT 'APPROVED'.
+public enum MemberStatus
+{
+    PENDING = 0,   // 승인 대기 — 로그인은 되지만 회원 전용 기능 차단
+    APPROVED = 1,  // 승인 완료(정상 회원)
+    REJECTED = 2   // 거절 — 기록은 유지, 로그인 영구 차단
+}
+
 // ── 게시판 카테고리 (articles.category) ──────────────────
 public enum ArticleCategory
 {
@@ -78,7 +88,8 @@ public enum EmailKind
     SIGNUP_VERIFY = 2,
     PASSWORD_RESET = 3,
     MANUAL = 4,
-    NEW_MEMBER_ADMIN_NOTIFY = 5   // 신규 회원 가입 시 관리자/임원진에게 자동 발송
+    NEW_MEMBER_ADMIN_NOTIFY = 5,  // 신규 회원 가입 시 관리자/임원진에게 자동 발송
+    MEMBER_APPROVED = 6           // 교우 명부 등록 승인 시 본인에게 자동 발송
 }
 
 // ── 행사 공지 메일 발송 대상 (email_batches.target) ──────

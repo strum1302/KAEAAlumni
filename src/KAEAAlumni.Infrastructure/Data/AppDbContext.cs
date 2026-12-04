@@ -49,6 +49,10 @@ public class AppDbContext : DbContext
             e.Property(m => m.PhotoUrl).HasColumnName("photo_url");
             e.Property(m => m.EmailVerified).HasColumnName("email_verified");
             e.Property(m => m.EmailVerificationToken).HasColumnName("email_verification_token");
+            e.Property(m => m.Status).HasColumnName("status").HasMaxLength(20).HasConversion<string>();
+            e.Property(m => m.ApprovedAt).HasColumnName("approved_at");
+            e.Property(m => m.ApprovedById).HasColumnName("approved_by");
+            e.Property(m => m.StatusReason).HasColumnName("status_reason");
             e.Property(m => m.CreatedAt).HasColumnName("created_at");
             // Auth 확장 컬럼 (schema.sql 기본 DDL에는 없음 — db/schema.sql 하단 ALTER TABLE 참고)
             e.Property(m => m.PasswordHash).HasColumnName("password_hash").HasMaxLength(255);

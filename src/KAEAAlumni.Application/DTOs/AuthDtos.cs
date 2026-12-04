@@ -47,7 +47,8 @@ public record MemberDto(
     string Role,
     string? OfficerTitle = null,
     string? PhotoUrl = null,
-    bool EmailVerified = false
+    bool EmailVerified = false,
+    string Status = "APPROVED"     // PENDING | APPROVED | REJECTED
 );
 
 public record RefreshTokenDto(string RefreshToken);
@@ -61,6 +62,8 @@ public record UpdateMemberOfficerTitleDto(string? OfficerTitle);
 public record UpdateMemberActiveDto(bool IsActive);
 
 public record UpdateMemberPhotoDto(string? PhotoUrl);
+
+public record RejectMemberDto(string? Reason);
 
 public record UpdateMemberProfileDto(
     string CellPhone,

@@ -8,10 +8,10 @@ import type { EmailBatch, EmailLog, PagedResult } from '../types'
 
 const PAGE_SIZE = 20
 
-const KIND_FILTERS = ['ALL', 'EVENT_NOTIFY', 'ARTICLE_NOTIFY', 'SIGNUP_VERIFY', 'NEW_MEMBER_ADMIN_NOTIFY', 'PASSWORD_RESET', 'MANUAL'] as const
+const KIND_FILTERS = ['ALL', 'EVENT_NOTIFY', 'ARTICLE_NOTIFY', 'SIGNUP_VERIFY', 'NEW_MEMBER_ADMIN_NOTIFY', 'MEMBER_APPROVED', 'PASSWORD_RESET', 'MANUAL'] as const
 const KIND_LABELS: Record<string, string> = {
   EVENT_NOTIFY: '행사 공지', ARTICLE_NOTIFY: '게시글 알림', SIGNUP_VERIFY: '가입 인증',
-  NEW_MEMBER_ADMIN_NOTIFY: '신규가입 알림', PASSWORD_RESET: '비밀번호 재설정', MANUAL: '수동 발송',
+  NEW_MEMBER_ADMIN_NOTIFY: '신규가입 알림', MEMBER_APPROVED: '가입 승인 안내', PASSWORD_RESET: '비밀번호 재설정', MANUAL: '수동 발송',
 }
 const TARGET_LABELS: Record<string, string> = { ALL: '전체 회원', RSVP: '신청자만', NOT_RSVP: '미신청자만' }
 const STATUS_LABELS: Record<string, string> = {

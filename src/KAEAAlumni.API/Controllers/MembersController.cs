@@ -1,3 +1,4 @@
+using KAEAAlumni.API.Authorization;
 using KAEAAlumni.Application.DTOs;
 using KAEAAlumni.Application.Interfaces;
 using KAEAAlumni.Domain.Enums;
@@ -13,12 +14,19 @@ namespace KAEAAlumni.API.Controllers;
 public class MembersController : ControllerBase
 {
     private readonly IMemberRepository _memberRepo;
+    private readonly IAuthService _authService;
+    private readonly ILogger<MembersController> _logger;
 
-    public MembersController(IMemberRepository memberRepo)
-        => _memberRepo = memberRepo;
+    public MembersController(IMemberRepository memberRepo, IAuthService authService, ILogger<MembersController> logger)
+    {
+        _memberRepo = memberRepo;
+        _authService = authService;
+        _logger = logger;
+    }
 
-    // 내 정보 조회 (마이페이지)
+    // 내 정보 조회 (마이페이지) - 승인 대기 회원도 자기 상태 확인을 위해 허용
     [Authorize]
+    [AllowPending]
     [HttpGet("me")]
     public async Task<IActionResult> GetMyProfile()
     {
@@ -31,7 +39,7 @@ public class MembersController : ControllerBase
             member.Degree, member.CellPhone, member.HomePhone, member.AddressLine1,
             member.AddressLine2, member.City, member.State, member.ZipCode,
             member.Bio, member.Role.ToString(), member.OfficerTitle, member.PhotoUrl,
-            member.EmailVerified));
+            member.EmailVerified, member.Status.ToString()));
     }
 
     // 내 정보 수정
@@ -88,9 +96,65 @@ public class MembersController : ControllerBase
             {
                 m.Id, m.Name, m.Email, m.EntryYear, m.Major, m.Degree,
                 m.City, m.State, Role = m.Role.ToString(), m.OfficerTitle, m.IsActive, m.PhotoUrl, m.CreatedAt,
-                m.EmailVerified
+                m.EmailVerified, Status = m.Status.ToString(), m.StatusReason, m.ApprovedAt, m.CellPhone
             });
         return Ok(result);
+    }
+
+    // 교우 명부 등록 승인 (Admin 전용) - 승인 대기/거절 상태 회원을 승인하고 본인에게 안내 메일 발송
+    [Authorize(Roles = "ADMIN")]
+    [HttpPost("{id}/approve")]
+    public async Task<IActionResult> Approve(Guid id)
+    {
+        var currentId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var member = await _memberRepo.GetByIdAsync(id)
+            ?? throw new KeyNotFoundException("회원을 찾을 수 없습니다.");
+
+        if (member.Status == MemberStatus.APPROVED)
+            return BadRequest(new { message = $"{member.Name} 님은 이미 승인된 회원입니다." });
+
+        member.Status = MemberStatus.APPROVED;
+        member.ApprovedAt = DateTime.UtcNow;
+        member.ApprovedById = currentId;
+        member.StatusReason = null;
+        await _memberRepo.SaveChangesAsync();
+
+        // 승인 자체는 이미 저장됐으므로, 메일 준비가 실패해도 승인은 성공으로 처리한다.
+        // 실제 발송 성패는 "메일 발송 내역" 화면에서 확인/재시도한다.
+        try
+        {
+            await _authService.EnqueueApprovalEmailAsync(member);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "승인 안내 메일 준비 실패: {MemberId}", member.Id);
+        }
+
+        return Ok(new { message = $"{member.Name} 님의 교우 명부 등록을 승인했습니다. 안내 메일을 보냈습니다." });
+    }
+
+    // 교우 명부 등록 거절 (Admin 전용) - 기록은 남기고 로그인 영구 차단. 승인 대기 회원만 대상.
+    [Authorize(Roles = "ADMIN")]
+    [HttpPost("{id}/reject")]
+    public async Task<IActionResult> Reject(Guid id, [FromBody] RejectMemberDto dto)
+    {
+        var currentId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var member = await _memberRepo.GetByIdAsync(id)
+            ?? throw new KeyNotFoundException("회원을 찾을 수 없습니다.");
+
+        if (member.Status != MemberStatus.PENDING)
+            return BadRequest(new { message = "승인 대기 중인 회원만 거절할 수 있습니다. 승인된 회원은 '등록취소'를 이용하세요." });
+
+        member.Status = MemberStatus.REJECTED;
+        member.ApprovedAt = DateTime.UtcNow;
+        member.ApprovedById = currentId;
+        member.StatusReason = string.IsNullOrWhiteSpace(dto.Reason) ? null : dto.Reason.Trim();
+        // 이미 로그인해 있던 세션이 토큰 갱신으로 이어지지 않도록 리프레시 토큰을 끊는다.
+        member.RefreshToken = null;
+        member.RefreshTokenExpiry = null;
+        await _memberRepo.SaveChangesAsync();
+
+        return Ok(new { message = $"{member.Name} 님의 교우 명부 등록을 거절했습니다." });
     }
 
     // 임원진 목록 (공개 - 교우회 소개 페이지) - 활성 회원만 노출
@@ -98,7 +162,7 @@ public class MembersController : ControllerBase
     public async Task<IActionResult> GetOfficers()
     {
         var officers = await _memberRepo.FindAsync(
-            m => m.OfficerTitle != null && m.OfficerTitle != "" && m.IsActive);
+            m => m.OfficerTitle != null && m.OfficerTitle != "" && m.IsActive && m.Status == MemberStatus.APPROVED);
         var result = officers.Select(m => new
         {
             m.Id, m.Name, m.EntryYear, m.Major, m.OfficerTitle, m.PhotoUrl

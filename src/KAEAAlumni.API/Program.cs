@@ -161,6 +161,8 @@ app.UseMiddleware<ExceptionMiddleware>();
 app.UseRouting();
 app.UseCors("FrontendPolicy");
 app.UseAuthentication();
+// 승인 대기(PENDING) 회원 차단 — 반드시 UseAuthentication 다음, UseAuthorization 전에 둔다.
+app.UseMiddleware<KAEAAlumni.API.Authorization.PendingMemberMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 

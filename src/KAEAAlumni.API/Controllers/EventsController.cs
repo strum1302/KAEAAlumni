@@ -201,7 +201,7 @@ public class EventsController : ControllerBase
 
         if (target == EmailTarget.ALL)
         {
-            var members = await _memberRepo.FindAsync(m => m.IsActive);
+            var members = await _memberRepo.FindAsync(m => m.IsActive && m.Status == MemberStatus.APPROVED);
             recipients.AddRange(members
                 .Where(m => !string.IsNullOrWhiteSpace(m.Email))
                 .Select(m => ((Guid?)m.Id, m.Email, (string?)m.Name)));
@@ -223,7 +223,7 @@ public class EventsController : ControllerBase
             else // NOT_RSVP — 이 행사에 신청 이력이 없는 활동 회원만 (게스트는 대상에서 제외)
             {
                 var rsvpMemberIds = rsvps.Where(r => r.MemberId.HasValue).Select(r => r.MemberId!.Value).ToHashSet();
-                var members = await _memberRepo.FindAsync(m => m.IsActive);
+                var members = await _memberRepo.FindAsync(m => m.IsActive && m.Status == MemberStatus.APPROVED);
                 recipients.AddRange(members
                     .Where(m => !string.IsNullOrWhiteSpace(m.Email) && !rsvpMemberIds.Contains(m.Id))
                     .Select(m => ((Guid?)m.Id, m.Email, (string?)m.Name)));

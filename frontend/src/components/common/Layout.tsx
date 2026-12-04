@@ -2,9 +2,13 @@ import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { useState, useRef, useEffect } from 'react'
 import { Menu, X, ChevronDown } from 'lucide-react'
+import PendingApproval from './PendingApproval'
 
 export default function Layout() {
   const { isAuthenticated, member, logout } = useAuthStore()
+  // 승인 대기 회원은 로그인은 되어 있어도 회원 전용 메뉴/정보를 보지 못하고 "승인 대기" 화면만 본다.
+  const isPending = isAuthenticated && member?.status === 'PENDING'
+  const isMember = isAuthenticated && !isPending
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -33,7 +37,7 @@ export default function Layout() {
     { to: '/gallery', label: '갤러리' },
     { to: '/community/all', label: '게시판' },
     // 회비안내는 회원 전용 — 비회원에게는 메뉴를 숨깁니다.
-    ...(isAuthenticated ? [{ to: '/giving', label: '회비안내' }] : []),
+    ...(isMember ? [{ to: '/giving', label: '회비안내' }] : []),
   ]
 
   const isActive = (path: string) => {
@@ -211,7 +215,8 @@ export default function Layout() {
 
       {/* 페이지 콘텐츠 */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
-        <Outlet />
+        {/* 이메일 인증 링크는 승인 대기 중에도 열려야 하므로 예외 */}
+        {isPending && location.pathname !== '/verify-email' ? <PendingApproval /> : <Outlet />}
       </main>
 
       {/* 푸터 */}
@@ -229,13 +234,13 @@ export default function Layout() {
                 <li><Link to="/about" className="hover:text-white">교우회 소개</Link></li>
                 <li><Link to="/events" className="hover:text-white">행사 및 모임</Link></li>
                 <li><Link to="/community/notice" className="hover:text-white">공지사항</Link></li>
-                {isAuthenticated && <li><Link to="/giving" className="hover:text-white">회비 및 후원</Link></li>}
+                {isMember && <li><Link to="/giving" className="hover:text-white">회비 및 후원</Link></li>}
               </ul>
             </div>
             <div>
               <h4 className="text-white font-bold mb-3">연락처</h4>
               <p className="text-sm">Email: info@kuchicago.org</p>
-              {isAuthenticated && <p className="text-sm mt-1">Zelle Tag: kuaa1905</p>}
+              {isMember && <p className="text-sm mt-1">Zelle Tag: kuaa1905</p>}
               <p className="text-sm mt-1">Chicago &amp; Midwest, USA</p>
             </div>
           </div>

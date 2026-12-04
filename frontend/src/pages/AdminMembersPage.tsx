@@ -7,7 +7,7 @@ import { useSort } from '../hooks/useSort'
 import { fileToResizedDataUrl } from '../utils/image'
 import Pagination from '../components/common/Pagination'
 import SortableTh from '../components/common/SortableTh'
-import type { MemberRole } from '../types'
+import type { MemberRole, MemberStatus } from '../types'
 
 const PAGE_SIZE = 20
 
@@ -26,7 +26,13 @@ interface MemberRow {
   photoUrl?: string | null
   createdAt: string
   emailVerified: boolean
+  status: MemberStatus
+  statusReason?: string | null
+  approvedAt?: string | null
+  cellPhone?: string
 }
+
+const formatDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('ko-KR') : '-')
 
 const ROLES: MemberRole[] = ['MEMBER', 'YT', 'OFFICER', 'ADMIN']
 const OFFICER_TITLES = ['회장', '부회장', '총무', '회계', 'YT회장', '골프회장']
@@ -50,6 +56,7 @@ export default function AdminMembersPage() {
   const [savingOfficerId, setSavingOfficerId] = useState<string | null>(null)
   const [togglingId, setTogglingId] = useState<string | null>(null)
   const [uploadingPhotoId, setUploadingPhotoId] = useState<string | null>(null)
+  const [decidingId, setDecidingId] = useState<string | null>(null)
   const [includeInactive, setIncludeInactive] = useState(false)
   const [page, setPage] = useState(1)
 
@@ -57,6 +64,11 @@ export default function AdminMembersPage() {
     queryKey: ['members', 'all', includeInactive],
     queryFn: async () => (await membersApi.getAll(includeInactive)).data as MemberRow[],
   })
+
+  // 승인 대기 회원 — 신청일 오래된 순
+  const pendingMembers = (members ?? [])
+    .filter((m) => m.status === 'PENDING')
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 
   const filtered = (members ?? []).filter((m) => {
     const q = search.trim().toLowerCase()
@@ -150,6 +162,46 @@ export default function AdminMembersPage() {
     }
   }
 
+  const handleApprove = async (targetMember: MemberRow) => {
+    const confirmed = window.confirm(
+      `${targetMember.name} (${targetMember.entryYear} ${targetMember.major}) 님의 교우 명부 등록을 승인하시겠습니까?\n` +
+      '승인하면 본인에게 안내 메일이 발송됩니다.'
+    )
+    if (!confirmed) return
+
+    setDecidingId(targetMember.id)
+    try {
+      const { data } = await membersApi.approve(targetMember.id)
+      toast.success(data?.message || `${targetMember.name} 님을 승인했습니다.`)
+      queryClient.invalidateQueries({ queryKey: ['members', 'all'] })
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || '승인에 실패했습니다.')
+    } finally {
+      setDecidingId(null)
+    }
+  }
+
+  const handleReject = async (targetMember: MemberRow) => {
+    const reason = window.prompt(
+      `${targetMember.name} 님의 교우 명부 등록을 거절합니다.\n` +
+      '거절된 계정은 기록은 남지만 로그인이 영구히 차단됩니다. (본인에게 메일은 가지 않습니다)\n\n' +
+      '거절 사유를 입력하세요 (관리자만 볼 수 있음, 비워도 됨):',
+      ''
+    )
+    if (reason === null) return // 취소
+
+    setDecidingId(targetMember.id)
+    try {
+      const { data } = await membersApi.reject(targetMember.id, reason.trim() || undefined)
+      toast.success(data?.message || `${targetMember.name} 님을 거절했습니다.`)
+      queryClient.invalidateQueries({ queryKey: ['members', 'all'] })
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || '거절에 실패했습니다.')
+    } finally {
+      setDecidingId(null)
+    }
+  }
+
   const handlePhotoChange = async (targetMember: MemberRow, file: File) => {
     setUploadingPhotoId(targetMember.id)
     try {
@@ -188,7 +240,7 @@ export default function AdminMembersPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-800">교우 권한 관리</h1>
           <p className="text-sm text-gray-500 mt-1">
-            회원의 역할(MEMBER / YT / OFFICER / ADMIN)을 변경할 수 있습니다.
+            교우 명부 등록 신청을 승인/거절하고, 회원의 역할(MEMBER / YT / OFFICER / ADMIN)을 변경할 수 있습니다.
           </p>
         </div>
         <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -210,6 +262,61 @@ export default function AdminMembersPage() {
           />
         </div>
       </div>
+
+      {/* 승인 대기 목록 */}
+      {pendingMembers.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
+          <h2 className="font-bold text-amber-800 mb-3">
+            승인 대기 <span className="ml-1 text-sm bg-amber-500 text-white rounded-full px-2 py-0.5">{pendingMembers.length}</span>
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[760px]">
+              <thead className="text-amber-700/80">
+                <tr>
+                  <th className="text-left px-3 py-1.5">성명</th>
+                  <th className="text-left px-3 py-1.5">이메일</th>
+                  <th className="text-left px-3 py-1.5">학번/과/학위</th>
+                  <th className="text-left px-3 py-1.5">휴대전화</th>
+                  <th className="text-left px-3 py-1.5">지역</th>
+                  <th className="text-left px-3 py-1.5">신청일</th>
+                  <th className="text-left px-3 py-1.5"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-amber-100">
+                {pendingMembers.map((m) => (
+                  <tr key={m.id}>
+                    <td className="px-3 py-2 font-medium text-gray-800 whitespace-nowrap">{m.name}</td>
+                    <td className="px-3 py-2 text-gray-600">
+                      {m.email}
+                      {!m.emailVerified && <span className="ml-1 text-[10px] text-amber-600">(미인증)</span>}
+                    </td>
+                    <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{m.entryYear} {m.major} · {m.degree}</td>
+                    <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{m.cellPhone || '-'}</td>
+                    <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{[m.city, m.state].filter(Boolean).join(', ') || '-'}</td>
+                    <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{formatDate(m.createdAt)}</td>
+                    <td className="px-3 py-2 whitespace-nowrap text-right">
+                      <button
+                        onClick={() => handleApprove(m)}
+                        disabled={decidingId === m.id}
+                        className="bg-crimson text-white text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-crimson-800 disabled:opacity-50"
+                      >
+                        승인
+                      </button>
+                      <button
+                        onClick={() => handleReject(m)}
+                        disabled={decidingId === m.id}
+                        className="ml-2 border border-gray-300 bg-white text-gray-600 text-xs px-3 py-1.5 rounded-lg hover:text-red-600 hover:border-red-300 disabled:opacity-50"
+                      >
+                        거절
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-x-auto">
         <table className="w-full text-sm min-w-[920px]">
@@ -275,6 +382,15 @@ export default function AdminMembersPage() {
                   {!m.isActive && (
                     <span className="ml-1.5 text-[11px] text-red-400">(등록취소됨)</span>
                   )}
+                  {m.status === 'PENDING' && (
+                    <span className="ml-1.5 text-[11px] bg-amber-100 text-amber-700 rounded px-1.5 py-0.5">승인대기</span>
+                  )}
+                  {m.status === 'REJECTED' && (
+                    <span className="ml-1.5 text-[11px] bg-red-50 text-red-500 rounded px-1.5 py-0.5"
+                      title={m.statusReason ? `거절 사유: ${m.statusReason}` : undefined}>
+                      거절됨
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-2 text-gray-500">
                   {m.email}
@@ -319,7 +435,16 @@ export default function AdminMembersPage() {
                     </option>
                   </select>
                 </td>
-                <td className="px-4 py-2">
+                <td className="px-4 py-2 whitespace-nowrap">
+                  {m.status === 'REJECTED' && (
+                    <button
+                      onClick={() => handleApprove(m)}
+                      disabled={decidingId === m.id}
+                      className="mr-3 text-xs text-crimson hover:underline disabled:opacity-50"
+                    >
+                      승인으로 변경
+                    </button>
+                  )}
                   {m.id !== currentMember?.id && (
                     <button
                       onClick={() => handleToggleActive(m)}

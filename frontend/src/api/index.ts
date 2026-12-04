@@ -18,7 +18,10 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const original = error.config
-    if (error.response?.status === 401 && !original._retry) {
+    // 로그인/토큰 갱신 요청 자체의 401(비밀번호 오류, 거절된 계정 등)은 갱신을 시도하지 않고
+    // 그대로 화면에 메시지를 보여준다.
+    const isAuthCall = /\/auth\/(login|refresh)$/.test(original?.url || '')
+    if (error.response?.status === 401 && !original._retry && !isAuthCall) {
       original._retry = true
       try {
         const refreshToken = useAuthStore.getState().refreshToken
@@ -46,6 +49,7 @@ export const authApi = {
   }) => api.post('/auth/register', data),
   login: (data: { email: string; password: string }) => api.post('/auth/login', data),
   me: () => api.get('/auth/me'),
+  refresh: (refreshToken: string) => api.post('/auth/refresh', { refreshToken }),
   verifyEmail: (token: string) => api.post('/auth/verify-email', { token }),
   resendVerification: () => api.post('/auth/resend-verification'),
 }
@@ -60,6 +64,8 @@ export const membersApi = {
   updateOfficerTitle: (id: string, officerTitle: string | null) =>
     api.put(`/members/${id}/officer-title`, { officerTitle }),
   setActive: (id: string, isActive: boolean) => api.put(`/members/${id}/active`, { isActive }),
+  approve: (id: string) => api.post(`/members/${id}/approve`),
+  reject: (id: string, reason?: string) => api.post(`/members/${id}/reject`, { reason }),
   updatePhoto: (id: string, photoUrl: string | null) => api.put(`/members/${id}/photo`, { photoUrl }),
   changePassword: (data: { currentPassword: string; newPassword: string }) =>
     api.put('/members/me/password', data),

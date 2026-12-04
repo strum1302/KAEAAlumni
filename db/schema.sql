@@ -243,6 +243,22 @@ CREATE INDEX IF NOT EXISTS idx_article_likes_article_id ON article_likes(article
 ALTER TABLE articles ADD COLUMN IF NOT EXISTS members_only BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- ------------------------------------------------------------------------------
+-- 교우 명부 등록 승인 (2026-12-03)
+-- 신규 등록 회원은 PENDING으로 저장되고, 관리자(ADMIN)가 "교우 권한 관리" 화면에서
+-- 승인(APPROVED) 또는 거절(REJECTED)한다.
+--   PENDING  : 로그인은 되지만 "승인 대기" 화면만 보임 (회원 전용 메뉴/기능 차단)
+--   APPROVED : 정상 회원
+--   REJECTED : 기록은 남기고 로그인 영구 차단
+-- 기존 회원은 DEFAULT 'APPROVED'로 모두 승인 상태가 된다.
+-- ※ 이 컬럼을 참조하는 백엔드를 배포(push)하기 전에 반드시 먼저 실행할 것.
+-- ------------------------------------------------------------------------------
+ALTER TABLE members ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'APPROVED';
+ALTER TABLE members ADD COLUMN IF NOT EXISTS approved_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE members ADD COLUMN IF NOT EXISTS approved_by UUID REFERENCES members(id) ON DELETE SET NULL;
+ALTER TABLE members ADD COLUMN IF NOT EXISTS status_reason TEXT;
+CREATE INDEX IF NOT EXISTS idx_members_status ON members(status);
+
+-- ------------------------------------------------------------------------------
 -- 메일 발송 이력 (email_batches / email_logs)
 -- 지금은 행사 공지(EVENT_NOTIFY) 발송에만 실제로 쓰이지만, 추후 게시글 알림/가입 인증/
 -- 비밀번호 재설정 메일도 같은 구조로 이력을 남길 수 있도록 kind를 범용으로 둠.

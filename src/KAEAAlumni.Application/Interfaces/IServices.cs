@@ -10,6 +10,7 @@ public interface IAuthService
     Task<AuthResponseDto> RefreshTokenAsync(string refreshToken);
     Task VerifyEmailAsync(string token);
     Task ResendVerificationEmailAsync(Guid memberId);
+    Task EnqueueApprovalEmailAsync(Member member);
     string GenerateAccessToken(Member member);
     string GenerateRefreshToken();
 }

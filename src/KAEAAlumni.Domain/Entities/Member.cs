@@ -25,6 +25,13 @@ public class Member : BaseEntity
     public bool IsActive { get; set; } = true;     // false = 등록 취소(soft delete). 실제 행은 삭제하지 않음.
     public string? PhotoUrl { get; set; }          // 프로필 사진 (base64 data URL 또는 외부 이미지 URL). 없으면 null.
 
+    // ── 교우 명부 등록 승인 ──
+    // 신규 등록은 PENDING으로 저장되고 관리자(ADMIN)가 승인/거절한다. 기존 회원은 DB 기본값 APPROVED.
+    public MemberStatus Status { get; set; } = MemberStatus.APPROVED;
+    public DateTime? ApprovedAt { get; set; }
+    public Guid? ApprovedById { get; set; }        // 승인/거절 처리한 관리자 (members.id)
+    public string? StatusReason { get; set; }      // 거절 사유
+
     // ── 이메일 인증(참고용) ──
     // 인증하지 않아도 로그인/사이트 이용에는 제한이 없는 "참고용" 인증입니다. 관리자 화면에서
     // 미인증 회원을 확인할 수 있도록 상태만 표시합니다. 토큰은 인증 완료 시 null로 비웁니다.

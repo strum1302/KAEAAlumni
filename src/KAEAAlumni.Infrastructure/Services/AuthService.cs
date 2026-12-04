@@ -56,7 +56,9 @@ public class AuthService : IAuthService
             Bio = dto.Bio,
             Role = MemberRole.MEMBER,
             EmailVerified = false,
-            EmailVerificationToken = Guid.NewGuid().ToString("N")
+            EmailVerificationToken = Guid.NewGuid().ToString("N"),
+            // 관리자(ADMIN) 승인 전까지는 승인 대기. 로그인은 되지만 "승인 대기" 화면만 보인다.
+            Status = MemberStatus.PENDING
         };
 
         member.RefreshToken = GenerateRefreshToken();
@@ -128,8 +130,9 @@ public class AuthService : IAuthService
             Body =
                 $"{member.Name} 님, 안녕하세요.\n\n" +
                 "고려대학교 미중서부 교우회(KAEA) 교우 명부 등록을 환영합니다.\n\n" +
-                "아래 링크를 클릭하시면 이메일 인증이 완료됩니다 (인증하지 않으셔도 사이트 이용에는 제한이 없습니다):\n\n" +
+                "아래 링크를 클릭하시면 이메일 인증이 완료됩니다:\n\n" +
                 $"{link}\n\n" +
+                "교우 명부 등록은 교우회 관리자 확인 후 승인되며, 승인되면 별도로 안내 메일을 보내드립니다.\n\n" +
                 "감사합니다.\n고려대학교 미중서부 교우회",
             RecipientCount = 1,
             SentByName = "시스템(자동발송)",
@@ -162,16 +165,16 @@ public class AuthService : IAuthService
         var batch = new EmailBatch
         {
             Kind = EmailKind.NEW_MEMBER_ADMIN_NOTIFY,
-            Subject = $"[고려대학교 미중서부 교우회] 신규 교우 명부 등록: {newMember.Name}",
+            Subject = $"[고려대학교 미중서부 교우회] 신규 교우 명부 등록 (승인 대기): {newMember.Name}",
             Body =
-                "새로운 교우님이 명부에 등록하셨습니다.\n\n" +
+                "새로운 교우님이 명부 등록을 신청하셨습니다. 관리자(ADMIN) 승인 전까지는 승인 대기 상태입니다.\n\n" +
                 $"성명: {newMember.Name}\n" +
                 $"이메일: {newMember.Email}\n" +
                 $"학번(입학년도): {newMember.EntryYear}\n" +
                 $"학과: {newMember.Major}\n" +
                 $"학위: {newMember.Degree}\n" +
                 $"휴대전화: {newMember.CellPhone}\n\n" +
-                $"관리자 페이지에서 확인해주세요: {GetFrontendUrl()}/admin/members",
+                $"관리자 페이지(교우 권한 관리)에서 승인 또는 거절해주세요: {GetFrontendUrl()}/admin/members",
             RecipientCount = admins.Count,
             SentByName = "시스템(자동발송)",
         };
@@ -193,6 +196,41 @@ public class AuthService : IAuthService
         await _emailQueue.EnqueueAsync(batch.Id);
     }
 
+    // 교우 명부 등록 승인 안내 — 승인된 본인에게 1건 발송 ("메일 발송 내역"에도 기록).
+    public async Task EnqueueApprovalEmailAsync(Member member)
+    {
+        if (string.IsNullOrWhiteSpace(member.Email)) return;
+
+        var batch = new EmailBatch
+        {
+            Kind = EmailKind.MEMBER_APPROVED,
+            Subject = "[고려대학교 미중서부 교우회] 교우 명부 등록이 승인되었습니다",
+            Body =
+                $"{member.Name} 님, 안녕하세요.\n\n" +
+                "고려대학교 미중서부 교우회(KAEA) 교우 명부 등록이 승인되었습니다.\n" +
+                "이제 로그인하시면 회원 전용 게시판, 행사 참가신청 등 모든 기능을 이용하실 수 있습니다.\n\n" +
+                $"{GetFrontendUrl()}/login\n\n" +
+                "감사합니다.\n고려대학교 미중서부 교우회",
+            RecipientCount = 1,
+            SentByName = "시스템(자동발송)",
+        };
+        await _batchRepo.AddAsync(batch);
+        await _batchRepo.SaveChangesAsync();
+
+        await _logRepo.AddAsync(new EmailLog
+        {
+            BatchId = batch.Id,
+            MemberId = member.Id,
+            ToEmail = member.Email,
+            ToName = member.Name,
+        });
+        await _logRepo.SaveChangesAsync();
+
+        await _emailQueue.EnqueueAsync(batch.Id);
+    }
+
+    private const string RejectedMessage = "교우 명부 등록이 승인되지 않은 계정입니다. 교우회 관리자에게 문의해주세요.";
+
     public async Task<AuthResponseDto> LoginAsync(LoginDto dto)
     {
         var member = await _memberRepo.GetByEmailAsync(dto.Email.ToLower())
@@ -203,6 +241,9 @@ public class AuthService : IAuthService
 
         if (!member.IsActive)
             throw new UnauthorizedAccessException("등록이 취소된 계정입니다. 교우회 관리자에게 문의해주세요.");
+
+        if (member.Status == MemberStatus.REJECTED)
+            throw new UnauthorizedAccessException(RejectedMessage);
 
         member.RefreshToken = GenerateRefreshToken();
         member.RefreshTokenExpiry = DateTime.UtcNow.AddDays(30);
@@ -222,6 +263,9 @@ public class AuthService : IAuthService
 
         if (!member.IsActive)
             throw new UnauthorizedAccessException("등록이 취소된 계정입니다. 교우회 관리자에게 문의해주세요.");
+
+        if (member.Status == MemberStatus.REJECTED)
+            throw new UnauthorizedAccessException(RejectedMessage);
 
         member.RefreshToken = GenerateRefreshToken();
         member.RefreshTokenExpiry = DateTime.UtcNow.AddDays(30);
@@ -244,7 +288,10 @@ public class AuthService : IAuthService
             new Claim(ClaimTypes.Role, member.Role.ToString()),
             // 회계 담당(임원 직책 "회계")은 관리자가 아니어도 회비 수납 등록 권한이 필요해
             // 토큰에 직책을 함께 담아 PaymentsController에서 확인합니다.
-            new Claim("OfficerTitle", member.OfficerTitle ?? "")
+            new Claim("OfficerTitle", member.OfficerTitle ?? ""),
+            // 승인 대기(PENDING) 회원은 PendingMemberMiddleware가 회원 전용 API를 막는다.
+            // 이 클레임이 없는 예전 토큰은 승인된 회원으로 취급한다.
+            new Claim("MemberStatus", member.Status.ToString())
         };
 
         var token = new JwtSecurityToken(
@@ -275,7 +322,7 @@ public class AuthService : IAuthService
             member.Degree, member.CellPhone, member.HomePhone, member.AddressLine1,
             member.AddressLine2, member.City, member.State, member.ZipCode,
             member.Bio, member.Role.ToString(), member.OfficerTitle, member.PhotoUrl,
-            member.EmailVerified
+            member.EmailVerified, member.Status.ToString()
         )
     );
 }
