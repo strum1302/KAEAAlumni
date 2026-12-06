@@ -106,7 +106,7 @@ builder.Services.AddSwaggerGen(c =>
     {
         Title = "KAEA Alumni API",
         Version = "v1",
-        Description = "고려대학교 미중서부 교우회 (KU Chicago) Alumni Portal API"
+        Description = "고려대학교 시카고 교우회 (KU Chicago) Alumni Portal API"
     });
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {

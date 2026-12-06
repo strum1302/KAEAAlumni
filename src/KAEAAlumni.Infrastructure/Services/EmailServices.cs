@@ -45,7 +45,7 @@ public class BrevoApiEmailSender : IEmailSender
             ?? throw new InvalidOperationException("Brevo:ApiKey가 설정되지 않았습니다. (Railway 환경변수 Brevo__ApiKey 확인)");
         var fromEmail = _config["Smtp:FromEmail"]
             ?? throw new InvalidOperationException("Smtp:FromEmail이 설정되지 않았습니다. (Railway 환경변수 Smtp__FromEmail 확인)");
-        var fromName = _config["Smtp:FromName"] ?? "고려대학교 미중서부 교우회";
+        var fromName = _config["Smtp:FromName"] ?? "고려대학교 시카고 교우회";
 
         // Brevo는 textContent/htmlContent 중 최소 1개가 필요 — isHtml이면 표/서식이 담긴
         // HTML 그대로, 아니면 기존처럼 일반 텍스트로 보낸다.
@@ -56,9 +56,16 @@ public class BrevoApiEmailSender : IEmailSender
             ["subject"] = subject,
         };
         if (isHtml)
+        {
             payload["htmlContent"] = body;
+        }
         else
+        {
+            // 일반 텍스트만 보내면 메일 앱에 따라 링크가 눌리지 않아서(인증/승인/비밀번호 재설정 링크),
+            // 같은 내용을 HTML로도 함께 보낸다. 메일 앱은 HTML을 우선 보여주고, 못 보여주면 텍스트를 쓴다.
             payload["textContent"] = body;
+            payload["htmlContent"] = PlainTextHtml.Convert(body);
+        }
 
         var client = _httpClientFactory.CreateClient(nameof(BrevoApiEmailSender));
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.brevo.com/v3/smtp/email")
@@ -75,6 +82,24 @@ public class BrevoApiEmailSender : IEmailSender
             throw new InvalidOperationException(
                 $"Brevo API 발송 실패 ({(int)response.StatusCode} {response.StatusCode}): {errorBody}");
         }
+    }
+}
+
+// 일반 텍스트 본문 → HTML: 특수문자 이스케이프, http(s) 주소는 누를 수 있는 링크로, 줄바꿈은 <br>로.
+internal static class PlainTextHtml
+{
+    private static readonly System.Text.RegularExpressions.Regex UrlRegex =
+        new(@"https?://[^\s<>""]+", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    public static string Convert(string text)
+    {
+        var encoded = System.Net.WebUtility.HtmlEncode(text ?? string.Empty);
+        // HtmlEncode가 &를 &amp;로 바꿔 두므로, 그대로 href에 넣어도 브라우저가 원래 주소로 읽는다.
+        var linked = UrlRegex.Replace(encoded, m =>
+            $"<a href=\"{m.Value}\" style=\"color:#860038;\">{m.Value}</a>");
+        var withBreaks = linked.Replace("\r\n", "\n").Replace("\n", "<br>\n");
+        return "<div style=\"font-family:'Apple SD Gothic Neo','Malgun Gothic',Arial,sans-serif;" +
+               "font-size:14px;line-height:1.6;color:#222;\">" + withBreaks + "</div>";
     }
 }
 
@@ -110,7 +135,7 @@ public class SmtpEmailSender : IEmailSender
         var enableSsl = bool.Parse(_config["Smtp:EnableSsl"] ?? "true");
         var fromEmail = _config["Smtp:FromEmail"]
             ?? throw new InvalidOperationException("Smtp:FromEmail이 설정되지 않았습니다. (Railway 환경변수 Smtp__FromEmail 확인)");
-        var fromName = _config["Smtp:FromName"] ?? "고려대학교 미중서부 교우회";
+        var fromName = _config["Smtp:FromName"] ?? "고려대학교 시카고 교우회";
 
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(fromName, fromEmail));

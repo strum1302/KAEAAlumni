@@ -126,14 +126,14 @@ public class AuthService : IAuthService
         var batch = new EmailBatch
         {
             Kind = EmailKind.SIGNUP_VERIFY,
-            Subject = "[고려대학교 미중서부 교우회] 이메일 인증을 완료해주세요",
+            Subject = "[고려대학교 시카고 교우회] 이메일 인증을 완료해주세요",
             Body =
                 $"{member.Name} 님, 안녕하세요.\n\n" +
-                "고려대학교 미중서부 교우회(KAEA) 교우 명부 등록을 환영합니다.\n\n" +
+                "고려대학교 시카고 교우회(KAEA) 교우 명부 등록을 환영합니다.\n\n" +
                 "아래 링크를 클릭하시면 이메일 인증이 완료됩니다:\n\n" +
                 $"{link}\n\n" +
                 "교우 명부 등록은 교우회 관리자 확인 후 승인되며, 승인되면 별도로 안내 메일을 보내드립니다.\n\n" +
-                "감사합니다.\n고려대학교 미중서부 교우회",
+                "감사합니다.\n고려대학교 시카고 교우회",
             RecipientCount = 1,
             SentByName = "시스템(자동발송)",
         };
@@ -165,7 +165,7 @@ public class AuthService : IAuthService
         var batch = new EmailBatch
         {
             Kind = EmailKind.NEW_MEMBER_ADMIN_NOTIFY,
-            Subject = $"[고려대학교 미중서부 교우회] 신규 교우 명부 등록 (승인 대기): {newMember.Name}",
+            Subject = $"[고려대학교 시카고 교우회] 신규 교우 명부 등록 (승인 대기): {newMember.Name}",
             Body =
                 "새로운 교우님이 명부 등록을 신청하셨습니다. 관리자(ADMIN) 승인 전까지는 승인 대기 상태입니다.\n\n" +
                 $"성명: {newMember.Name}\n" +
@@ -204,13 +204,13 @@ public class AuthService : IAuthService
         var batch = new EmailBatch
         {
             Kind = EmailKind.MEMBER_APPROVED,
-            Subject = "[고려대학교 미중서부 교우회] 교우 명부 등록이 승인되었습니다",
+            Subject = "[고려대학교 시카고 교우회] 교우 명부 등록이 승인되었습니다",
             Body =
                 $"{member.Name} 님, 안녕하세요.\n\n" +
-                "고려대학교 미중서부 교우회(KAEA) 교우 명부 등록이 승인되었습니다.\n" +
+                "고려대학교 시카고 교우회(KAEA) 교우 명부 등록이 승인되었습니다.\n" +
                 "이제 로그인하시면 회원 전용 게시판, 행사 참가신청 등 모든 기능을 이용하실 수 있습니다.\n\n" +
                 $"{GetFrontendUrl()}/login\n\n" +
-                "감사합니다.\n고려대학교 미중서부 교우회",
+                "감사합니다.\n고려대학교 시카고 교우회",
             RecipientCount = 1,
             SentByName = "시스템(자동발송)",
         };
@@ -258,13 +258,13 @@ public class AuthService : IAuthService
         var batch = new EmailBatch
         {
             Kind = EmailKind.PASSWORD_RESET,
-            Subject = "[고려대학교 미중서부 교우회] 비밀번호 재설정 안내",
+            Subject = "[고려대학교 시카고 교우회] 비밀번호 재설정 안내",
             Body =
                 $"{member.Name} 님, 안녕하세요.\n\n" +
                 "비밀번호 재설정 요청을 받았습니다. 아래 링크에서 새 비밀번호를 설정해 주세요 (1시간 동안 유효합니다):\n\n" +
                 $"{ResetLinkPlaceholder}\n\n" +
                 "본인이 요청하지 않았다면 이 메일은 무시하셔도 됩니다. 비밀번호는 바뀌지 않습니다.\n\n" +
-                "감사합니다.\n고려대학교 미중서부 교우회",
+                "감사합니다.\n고려대학교 시카고 교우회",
             RecipientCount = 1,
             SentByName = "시스템(자동발송)",
         };
@@ -366,15 +366,15 @@ public class AuthService : IAuthService
         var batch = new EmailBatch
         {
             Kind = EmailKind.PASSWORD_RESET,
-            Subject = "[고려대학교 미중서부 교우회] 홈페이지 비밀번호를 새로 설정해 주세요",
+            Subject = "[고려대학교 시카고 교우회] 홈페이지 비밀번호를 새로 설정해 주세요",
             Body =
                 "교우님, 안녕하세요.\n\n" +
-                "고려대학교 미중서부 교우회 홈페이지(kuchicago.org)의 보안을 위해, 그동안 여러 계정이 함께 쓰던 " +
+                "고려대학교 시카고 교우회 홈페이지(kuchicago.org)의 보안을 위해, 그동안 여러 계정이 함께 쓰던 " +
                 "초기 비밀번호를 더 이상 사용할 수 없도록 변경했습니다.\n\n" +
                 "아래 링크에서 교우님만의 새 비밀번호를 설정해 주세요 (7일 동안 유효합니다):\n\n" +
                 $"{ResetLinkPlaceholder}\n\n" +
                 "링크 유효기간이 지났다면 홈페이지 로그인 화면의 '비밀번호를 잊으셨나요?'에서 다시 받으실 수 있습니다.\n\n" +
-                "감사합니다.\n고려대학교 미중서부 교우회",
+                "감사합니다.\n고려대학교 시카고 교우회",
             RecipientCount = targets.Count,
             SentBy = senderId,
             SentByName = senderName,

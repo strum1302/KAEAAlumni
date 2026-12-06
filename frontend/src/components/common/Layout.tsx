@@ -66,7 +66,7 @@ export default function Layout() {
           <Link to="/" className="flex items-center gap-3">
             <img src="/images/logo.png" alt="Korea University" className="h-11 w-auto" />
             <div>
-              <h1 className="text-lg font-bold text-gray-800 leading-tight">고려대학교 미중서부 교우회</h1>
+              <h1 className="text-lg font-bold text-gray-800 leading-tight">고려대학교 시카고 교우회</h1>
               <p className="text-xs text-gray-500 leading-tight">Korea University Alumni Association — KU Chicago</p>
             </div>
           </Link>
@@ -225,8 +225,8 @@ export default function Layout() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
             <div>
               <h4 className="text-white font-bold mb-3">KU Chicago</h4>
-              <p className="text-sm">Korea University Midwest Alumni Association</p>
-              <p className="text-sm mt-1">고려대학교 미중서부 교우회</p>
+              <p className="text-sm">Korea University Chicago Alumni Association</p>
+              <p className="text-sm mt-1">고려대학교 시카고 교우회</p>
             </div>
             <div>
               <h4 className="text-white font-bold mb-3">바로가기</h4>

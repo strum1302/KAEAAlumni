@@ -273,7 +273,7 @@ function RsvpModal({ eventId, member, onClose, onSubmitted }: {
 // 메일 제목/본문 기본값 - 행사 내역(일시/장소/참가비/설명)을 미리 채워 넣어서, 관리자가
 // 매번 처음부터 다시 타이핑하지 않고 필요한 부분만 다듬어서 보낼 수 있게 한다.
 function buildDefaultSubject(event: EventDetail) {
-  return `[고려대학교 미중서부 교우회] ${event.title} 안내`
+  return `[고려대학교 시카고 교우회] ${event.title} 안내`
 }
 
 function escapeHtml(s: string) {
@@ -284,7 +284,7 @@ function escapeHtml(s: string) {
 // HTML 형태로 만들어 둔다.
 function buildDefaultBodyHtml(event: EventDetail) {
   const lines = [
-    '안녕하세요, 고려대학교 미중서부 교우회입니다.',
+    '안녕하세요, 고려대학교 시카고 교우회입니다.',
     '',
     `■ ${event.title}`,
     `- 일시: ${format(new Date(event.eventDate), 'yyyy년 M월 d일 (EEE) HH:mm')}`,

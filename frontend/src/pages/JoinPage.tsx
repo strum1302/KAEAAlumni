@@ -95,7 +95,7 @@ export default function JoinPage() {
         <div>
           <label className="block text-sm text-gray-600 mb-1">교우회 메모</label>
           <textarea rows={3} value={form.bio} onChange={(e) => update('bio', e.target.value)}
-            placeholder="미중서부 교우회 선후배님들과의 활발한 교류를 희망합니다."
+            placeholder="시카고 교우회 선후배님들과의 활발한 교류를 희망합니다."
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
         </div>
 
