@@ -104,7 +104,7 @@ export default function HomePage() {
         <h1 className="text-2xl md:text-4xl font-bold leading-snug">
           자유·정의·진리, 시카고에 울려 퍼지는 호랑이의 기상
         </h1>
-        <p className="text-crimson-50/90">1950년대부터 이어져 온 일리노이 및 미중서부 고대인의 네트워크</p>
+        <p className="text-crimson-50/90">1950년대부터 이어져 온 시카고 및 미중서부 고대인의 네트워크</p>
         <div className="flex flex-wrap justify-center gap-3 pt-2">
           <Link to="/events" className="border-2 border-white text-white font-semibold px-5 py-2.5 rounded-lg hover:bg-white/10 transition-colors">
             다가오는 행사 보기
