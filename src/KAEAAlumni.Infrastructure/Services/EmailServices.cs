@@ -188,6 +188,11 @@ public class EmailDispatchService : BackgroundService
         var batchRepo = scope.ServiceProvider.GetRequiredService<IEmailBatchRepository>();
         var logRepo = scope.ServiceProvider.GetRequiredService<IRepository<EmailLog>>();
         var sender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
+        var memberRepo = scope.ServiceProvider.GetRequiredService<IMemberRepository>();
+        var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var frontendUrl = (config["Frontend:Url"] ?? "http://localhost:5173")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault() ?? "http://localhost:5173";
 
         var batch = await batchRepo.GetByIdAsync(batchId);
         if (batch == null) return;
@@ -202,7 +207,20 @@ public class EmailDispatchService : BackgroundService
             log.AttemptCount++;
             try
             {
-                await sender.SendAsync(log.ToEmail, log.ToName, batch.Subject, batch.Body, batch.IsHtml, ct);
+                var body = batch.Body;
+                // 비밀번호 재설정 메일: 자리표시자를 수신자 본인의 재설정 링크로 바꾼다.
+                if (body.Contains(AuthService.ResetLinkPlaceholder))
+                {
+                    var member = log.MemberId.HasValue ? await memberRepo.GetByIdAsync(log.MemberId.Value) : null;
+                    if (member == null || string.IsNullOrEmpty(member.PasswordResetToken)
+                        || member.PasswordResetExpiry == null || member.PasswordResetExpiry < DateTime.UtcNow)
+                        throw new InvalidOperationException("재설정 링크가 없거나 만료되었습니다 (이미 비밀번호를 바꿨거나 유효기간이 지남).");
+
+                    var link = $"{frontendUrl}/reset-password?token={Uri.EscapeDataString(member.PasswordResetToken)}";
+                    body = body.Replace(AuthService.ResetLinkPlaceholder, link);
+                }
+
+                await sender.SendAsync(log.ToEmail, log.ToName, batch.Subject, body, batch.IsHtml, ct);
                 log.Status = EmailLogStatus.SENT;
                 log.SentAt = DateTime.UtcNow;
                 batch.SuccessCount++;

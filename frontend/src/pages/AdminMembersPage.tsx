@@ -7,6 +7,7 @@ import { useSort } from '../hooks/useSort'
 import { fileToResizedDataUrl } from '../utils/image'
 import Pagination from '../components/common/Pagination'
 import SortableTh from '../components/common/SortableTh'
+import BulkPasswordReset from '../components/BulkPasswordReset'
 import type { MemberRole, MemberStatus } from '../types'
 
 const PAGE_SIZE = 20
@@ -261,6 +262,11 @@ export default function AdminMembersPage() {
             className="border border-gray-300 rounded-lg px-3 py-2 text-sm w-full sm:w-64"
           />
         </div>
+      </div>
+
+      {/* 비밀번호 재설정 안내 일괄 발송 — 펼치면 패널, 접으면 버튼 */}
+      <div className="mb-4">
+        <BulkPasswordReset />
       </div>
 
       {/* 승인 대기 목록 */}

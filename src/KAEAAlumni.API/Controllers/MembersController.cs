@@ -157,6 +157,36 @@ public class MembersController : ControllerBase
         return Ok(new { message = $"{member.Name} 님의 교우 명부 등록을 거절했습니다." });
     }
 
+    // 비밀번호 재설정 안내 일괄 발송 - 대상 확인 (Admin 전용)
+    // 지금 공통으로 쓰는 비밀번호를 입력받아, 그 비밀번호로 로그인되는 계정만 골라낸다 (관리자 본인 제외).
+    [Authorize(Roles = "ADMIN")]
+    [HttpPost("password-reset/preview")]
+    public async Task<IActionResult> PreviewBulkPasswordReset([FromBody] BulkPasswordResetDto dto)
+    {
+        var currentId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var result = await _authService.FindCommonPasswordMembersAsync(dto.CommonPassword, currentId);
+        return Ok(result);
+    }
+
+    // 비밀번호 재설정 안내 일괄 발송 (Admin 전용)
+    // 대상 계정의 공통 비밀번호를 즉시 무효화하고, 회원마다 7일짜리 재설정 링크를 메일로 보낸다.
+    [Authorize(Roles = "ADMIN")]
+    [HttpPost("password-reset/send")]
+    public async Task<IActionResult> SendBulkPasswordReset([FromBody] BulkPasswordResetDto dto)
+    {
+        var currentId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var currentName = User.FindFirstValue(ClaimTypes.Name) ?? "관리자";
+        var result = await _authService.SendBulkPasswordResetAsync(dto.CommonPassword, currentId, currentName);
+        return Ok(new
+        {
+            result.Count,
+            result.Members,
+            message = result.Count == 0
+                ? "입력한 비밀번호를 쓰는 계정이 없습니다."
+                : $"{result.Count}명에게 비밀번호 재설정 안내 메일을 보냈습니다. 기존 공통 비밀번호는 더 이상 사용할 수 없습니다."
+        });
+    }
+
     // 임원진 목록 (공개 - 교우회 소개 페이지) - 활성 회원만 노출
     [HttpGet("officers")]
     public async Task<IActionResult> GetOfficers()

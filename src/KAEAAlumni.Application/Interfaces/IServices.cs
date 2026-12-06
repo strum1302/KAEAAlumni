@@ -11,6 +11,10 @@ public interface IAuthService
     Task VerifyEmailAsync(string token);
     Task ResendVerificationEmailAsync(Guid memberId);
     Task EnqueueApprovalEmailAsync(Member member);
+    Task RequestPasswordResetAsync(string email);
+    Task ResetPasswordAsync(string token, string newPassword);
+    Task<BulkPasswordResetResultDto> FindCommonPasswordMembersAsync(string commonPassword, Guid excludeMemberId);
+    Task<BulkPasswordResetResultDto> SendBulkPasswordResetAsync(string commonPassword, Guid senderId, string senderName);
     string GenerateAccessToken(Member member);
     string GenerateRefreshToken();
 }

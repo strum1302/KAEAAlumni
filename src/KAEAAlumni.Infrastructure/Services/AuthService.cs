@@ -229,6 +229,178 @@ public class AuthService : IAuthService
         await _emailQueue.EnqueueAsync(batch.Id);
     }
 
+    // ── 비밀번호 재설정 ──────────────────────────────────
+    // 메일 본문에 이 자리표시자를 넣어 두면 EmailDispatchService가 수신자마다 자기 재설정 링크로
+    // 바꿔서 보낸다 (한 배치에 본문은 하나뿐이라, 회원별로 다른 링크를 넣기 위한 장치).
+    public const string ResetLinkPlaceholder = "{{RESET_LINK}}";
+
+    private static string NewResetToken()
+    {
+        var bytes = new byte[32];
+        RandomNumberGenerator.Fill(bytes);
+        // URL에 그대로 넣을 수 있도록 base64url
+        return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    }
+
+    // "비밀번호 찾기" — 1시간짜리 링크를 본인에게 보낸다.
+    // 등록되지 않은 이메일이어도 똑같이 조용히 끝낸다 (어떤 이메일이 회원인지 밖에서 알 수 없게).
+    public async Task RequestPasswordResetAsync(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return;
+
+        var member = await _memberRepo.GetByEmailAsync(email.Trim().ToLower());
+        if (member == null || !member.IsActive || member.Status == MemberStatus.REJECTED) return;
+
+        member.PasswordResetToken = NewResetToken();
+        member.PasswordResetExpiry = DateTime.UtcNow.AddHours(1);
+        await _memberRepo.SaveChangesAsync();
+
+        var batch = new EmailBatch
+        {
+            Kind = EmailKind.PASSWORD_RESET,
+            Subject = "[고려대학교 미중서부 교우회] 비밀번호 재설정 안내",
+            Body =
+                $"{member.Name} 님, 안녕하세요.\n\n" +
+                "비밀번호 재설정 요청을 받았습니다. 아래 링크에서 새 비밀번호를 설정해 주세요 (1시간 동안 유효합니다):\n\n" +
+                $"{ResetLinkPlaceholder}\n\n" +
+                "본인이 요청하지 않았다면 이 메일은 무시하셔도 됩니다. 비밀번호는 바뀌지 않습니다.\n\n" +
+                "감사합니다.\n고려대학교 미중서부 교우회",
+            RecipientCount = 1,
+            SentByName = "시스템(자동발송)",
+        };
+        await _batchRepo.AddAsync(batch);
+        await _batchRepo.SaveChangesAsync();
+
+        await _logRepo.AddAsync(new EmailLog
+        {
+            BatchId = batch.Id,
+            MemberId = member.Id,
+            ToEmail = member.Email,
+            ToName = member.Name,
+        });
+        await _logRepo.SaveChangesAsync();
+
+        await _emailQueue.EnqueueAsync(batch.Id);
+    }
+
+    // 링크의 토큰으로 새 비밀번호 저장. 토큰은 한 번 쓰면 사라진다.
+    public async Task ResetPasswordAsync(string token, string newPassword)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+            throw new InvalidOperationException("유효하지 않은 링크입니다.");
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 8)
+            throw new InvalidOperationException("새 비밀번호는 8자 이상이어야 합니다.");
+
+        var member = (await _memberRepo.FindAsync(m => m.PasswordResetToken == token)).FirstOrDefault()
+            ?? throw new InvalidOperationException("유효하지 않거나 이미 사용된 링크입니다. '비밀번호 찾기'에서 다시 받아 주세요.");
+
+        if (member.PasswordResetExpiry == null || member.PasswordResetExpiry < DateTime.UtcNow)
+            throw new InvalidOperationException("링크 유효기간이 지났습니다. '비밀번호 찾기'에서 다시 받아 주세요.");
+
+        if (!member.IsActive || member.Status == MemberStatus.REJECTED)
+            throw new InvalidOperationException("사용할 수 없는 계정입니다. 교우회 관리자에게 문의해주세요.");
+
+        member.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+        member.PasswordResetToken = null;
+        member.PasswordResetExpiry = null;
+        // 메일로 받은 링크를 열었으니 이메일 주소도 확인된 것으로 본다.
+        member.EmailVerified = true;
+        member.EmailVerificationToken = null;
+        // 예전 로그인 세션은 끊는다.
+        member.RefreshToken = null;
+        member.RefreshTokenExpiry = null;
+        await _memberRepo.SaveChangesAsync();
+    }
+
+    // 지금 공통 비밀번호를 쓰는 계정 찾기 (관리자 본인 제외).
+    // BCrypt 해시는 계정마다 소금(salt)이 달라 해시끼리 비교할 수 없어서, 입력받은 공통 비밀번호로
+    // 계정마다 검증해 본다. 계정당 0.1초 안팎이라 병렬로 돌린다.
+    private async Task<List<Member>> FindCommonPasswordTargetsAsync(string commonPassword, Guid excludeMemberId)
+    {
+        if (string.IsNullOrEmpty(commonPassword))
+            throw new InvalidOperationException("현재 공통 비밀번호를 입력해주세요.");
+
+        var candidates = (await _memberRepo.FindAsync(
+                m => m.IsActive && m.Status != MemberStatus.REJECTED && m.Id != excludeMemberId))
+            .Where(m => !string.IsNullOrWhiteSpace(m.Email) && !string.IsNullOrEmpty(m.PasswordHash))
+            .ToList();
+
+        return candidates
+            .AsParallel()
+            .Where(m =>
+            {
+                try { return BCrypt.Net.BCrypt.Verify(commonPassword, m.PasswordHash); }
+                catch { return false; } // 형식이 잘못된 해시는 대상에서 뺀다
+            })
+            .OrderBy(m => m.Name)
+            .ToList();
+    }
+
+    public async Task<BulkPasswordResetResultDto> FindCommonPasswordMembersAsync(string commonPassword, Guid excludeMemberId)
+    {
+        var targets = await FindCommonPasswordTargetsAsync(commonPassword, excludeMemberId);
+        return new BulkPasswordResetResultDto(
+            targets.Count,
+            targets.Select(m => new BulkPasswordResetTargetDto(m.Id, m.Name, m.Email)).ToList());
+    }
+
+    // 관리자 일괄 발송: 공통 비밀번호를 쓰는 계정마다 7일짜리 링크를 만들고, 공통 비밀번호는 즉시 무효화한다.
+    public async Task<BulkPasswordResetResultDto> SendBulkPasswordResetAsync(string commonPassword, Guid senderId, string senderName)
+    {
+        var targets = await FindCommonPasswordTargetsAsync(commonPassword, senderId);
+        if (targets.Count == 0)
+            return new BulkPasswordResetResultDto(0, new List<BulkPasswordResetTargetDto>());
+
+        var expiry = DateTime.UtcNow.AddDays(7);
+        foreach (var m in targets)
+        {
+            m.PasswordResetToken = NewResetToken();
+            m.PasswordResetExpiry = expiry;
+            // 공통 비밀번호 즉시 무효화 — 아무도 모르는 임의 값으로 바꾼다.
+            m.PasswordHash = BCrypt.Net.BCrypt.HashPassword(NewResetToken());
+            m.RefreshToken = null;
+            m.RefreshTokenExpiry = null;
+        }
+        await _memberRepo.SaveChangesAsync();
+
+        var batch = new EmailBatch
+        {
+            Kind = EmailKind.PASSWORD_RESET,
+            Subject = "[고려대학교 미중서부 교우회] 홈페이지 비밀번호를 새로 설정해 주세요",
+            Body =
+                "교우님, 안녕하세요.\n\n" +
+                "고려대학교 미중서부 교우회 홈페이지(kuchicago.org)의 보안을 위해, 그동안 여러 계정이 함께 쓰던 " +
+                "초기 비밀번호를 더 이상 사용할 수 없도록 변경했습니다.\n\n" +
+                "아래 링크에서 교우님만의 새 비밀번호를 설정해 주세요 (7일 동안 유효합니다):\n\n" +
+                $"{ResetLinkPlaceholder}\n\n" +
+                "링크 유효기간이 지났다면 홈페이지 로그인 화면의 '비밀번호를 잊으셨나요?'에서 다시 받으실 수 있습니다.\n\n" +
+                "감사합니다.\n고려대학교 미중서부 교우회",
+            RecipientCount = targets.Count,
+            SentBy = senderId,
+            SentByName = senderName,
+        };
+        await _batchRepo.AddAsync(batch);
+        await _batchRepo.SaveChangesAsync();
+
+        foreach (var m in targets)
+        {
+            await _logRepo.AddAsync(new EmailLog
+            {
+                BatchId = batch.Id,
+                MemberId = m.Id,
+                ToEmail = m.Email,
+                ToName = m.Name,
+            });
+        }
+        await _logRepo.SaveChangesAsync();
+
+        await _emailQueue.EnqueueAsync(batch.Id);
+
+        return new BulkPasswordResetResultDto(
+            targets.Count,
+            targets.Select(m => new BulkPasswordResetTargetDto(m.Id, m.Name, m.Email)).ToList());
+    }
+
     private const string RejectedMessage = "교우 명부 등록이 승인되지 않은 계정입니다. 교우회 관리자에게 문의해주세요.";
 
     public async Task<AuthResponseDto> LoginAsync(LoginDto dto)

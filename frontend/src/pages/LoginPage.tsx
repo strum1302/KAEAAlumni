@@ -54,6 +54,9 @@ export default function LoginPage() {
             {loading ? '로그인 중...' : '로그인'}
           </button>
         </form>
+        <p className="text-right text-xs mt-2">
+          <Link to="/forgot-password" className="text-gray-500 hover:text-crimson hover:underline">비밀번호를 잊으셨나요?</Link>
+        </p>
         <p className="text-center text-sm text-gray-500 mt-5">
           아직 교우 등록을 안 하셨나요?{' '}
           <Link to="/join" className="text-crimson font-medium hover:underline">신입 교우 등록</Link>

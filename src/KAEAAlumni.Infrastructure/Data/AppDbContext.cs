@@ -58,6 +58,8 @@ public class AppDbContext : DbContext
             e.Property(m => m.PasswordHash).HasColumnName("password_hash").HasMaxLength(255);
             e.Property(m => m.RefreshToken).HasColumnName("refresh_token");
             e.Property(m => m.RefreshTokenExpiry).HasColumnName("refresh_token_expiry");
+            e.Property(m => m.PasswordResetToken).HasColumnName("password_reset_token").HasMaxLength(100);
+            e.Property(m => m.PasswordResetExpiry).HasColumnName("password_reset_expiry");
         });
 
         // ── events ───────────────────────────────────────

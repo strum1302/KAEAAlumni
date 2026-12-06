@@ -65,6 +65,18 @@ public record UpdateMemberPhotoDto(string? PhotoUrl);
 
 public record RejectMemberDto(string? Reason);
 
+// ── 비밀번호 재설정 ──
+public record ForgotPasswordDto(string Email);
+
+public record ResetPasswordDto(string Token, string NewPassword);
+
+// 관리자 일괄 발송: 지금 공통으로 쓰고 있는 비밀번호를 입력받아, 그 비밀번호를 쓰는 계정만 대상으로 한다.
+public record BulkPasswordResetDto(string CommonPassword);
+
+public record BulkPasswordResetTargetDto(Guid Id, string Name, string Email);
+
+public record BulkPasswordResetResultDto(int Count, List<BulkPasswordResetTargetDto> Members);
+
 public record UpdateMemberProfileDto(
     string CellPhone,
     string? HomePhone,

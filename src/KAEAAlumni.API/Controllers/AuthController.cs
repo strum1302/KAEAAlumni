@@ -46,6 +46,22 @@ public class AuthController : ControllerBase
         return Ok(new { message = "이메일 인증이 완료되었습니다." });
     }
 
+    // 비밀번호 찾기 - 등록 여부와 관계없이 항상 같은 응답 (어떤 이메일이 회원인지 밖에서 알 수 없게)
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto)
+    {
+        await _authService.RequestPasswordResetAsync(dto.Email);
+        return Ok(new { message = "등록된 이메일이라면 비밀번호 재설정 링크를 보내드렸습니다. 메일함(스팸함 포함)을 확인해주세요." });
+    }
+
+    // 메일로 받은 링크의 토큰으로 새 비밀번호 설정
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto dto)
+    {
+        await _authService.ResetPasswordAsync(dto.Token, dto.NewPassword);
+        return Ok(new { message = "새 비밀번호가 설정되었습니다. 새 비밀번호로 로그인해주세요." });
+    }
+
     // 인증 메일 재전송 (로그인한 본인)
     [Authorize]
     [AllowPending]

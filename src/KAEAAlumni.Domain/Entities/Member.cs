@@ -45,6 +45,11 @@ public class Member : BaseEntity
     public string? RefreshToken { get; set; }
     public DateTime? RefreshTokenExpiry { get; set; }
 
+    // ── 비밀번호 재설정 링크 ──
+    // 회원별 일회용 토큰 (관리자 일괄 발송 7일 / "비밀번호 찾기" 1시간). 비밀번호를 바꾸면 null.
+    public string? PasswordResetToken { get; set; }
+    public DateTime? PasswordResetExpiry { get; set; }
+
     // Navigation
     public ICollection<EventRsvp> EventRsvps { get; set; } = new List<EventRsvp>();
     public ICollection<Payment> Payments { get; set; } = new List<Payment>();

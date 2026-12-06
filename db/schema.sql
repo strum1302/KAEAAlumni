@@ -259,6 +259,16 @@ ALTER TABLE members ADD COLUMN IF NOT EXISTS status_reason TEXT;
 CREATE INDEX IF NOT EXISTS idx_members_status ON members(status);
 
 -- ------------------------------------------------------------------------------
+-- 비밀번호 재설정 링크 (2026-12-06)
+-- 회원별 일회용 토큰. 관리자 일괄 발송분은 7일, "비밀번호 찾기"로 받은 링크는 1시간 유효.
+-- 비밀번호를 바꾸면 토큰은 NULL로 비워진다.
+-- ※ 이 컬럼을 참조하는 백엔드를 배포(push)하기 전에 반드시 먼저 실행할 것.
+-- ------------------------------------------------------------------------------
+ALTER TABLE members ADD COLUMN IF NOT EXISTS password_reset_token VARCHAR(100);
+ALTER TABLE members ADD COLUMN IF NOT EXISTS password_reset_expiry TIMESTAMP WITH TIME ZONE;
+CREATE INDEX IF NOT EXISTS idx_members_password_reset_token ON members(password_reset_token);
+
+-- ------------------------------------------------------------------------------
 -- 메일 발송 이력 (email_batches / email_logs)
 -- 지금은 행사 공지(EVENT_NOTIFY) 발송에만 실제로 쓰이지만, 추후 게시글 알림/가입 인증/
 -- 비밀번호 재설정 메일도 같은 구조로 이력을 남길 수 있도록 kind를 범용으로 둠.
