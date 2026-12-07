@@ -67,7 +67,7 @@ export default function Layout() {
             <img src="/images/logo.png" alt="Korea University" className="h-11 w-auto" />
             <div>
               <h1 className="text-lg font-bold text-gray-800 leading-tight">고려대학교 시카고 교우회</h1>
-              <p className="text-xs text-gray-500 leading-tight">Korea University Alumni Association — KU Chicago</p>
+              <p className="text-xs text-gray-500 leading-tight">Korea University Chicago Alumni Association</p>
             </div>
           </Link>
 
