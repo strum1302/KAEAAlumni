@@ -24,6 +24,7 @@ export default function AdminPaymentsPage() {
   const [showAdd, setShowAdd] = useState(false)
   const [editing, setEditing] = useState<Payment | null>(null)
   const [page, setPage] = useState(1)
+  const [downloading, setDownloading] = useState(false)
 
   useEffect(() => setPage(1), [year, typeFilter])
 
@@ -63,6 +64,70 @@ export default function AdminPaymentsPage() {
     GENERAL: '통합(과거자료)',
   }[t] || t)
 
+  // 지금 고른 연도·구분의 수납 내역 전체를 엑셀에서 열리는 CSV로 내려받는다.
+  // 화면 목록은 20건씩 나뉘어 있으므로, 서버에서 전체 페이지를 모아 온다.
+  const handleDownload = async () => {
+    setDownloading(true)
+    try {
+      const all: Payment[] = []
+      let p = 1
+      let totalPages = 1
+      do {
+        const { data } = await paymentsApi.getList({
+          year, type: typeFilter === 'ALL' ? undefined : typeFilter, page: p, pageSize: 500,
+        })
+        const paged = data as PagedResult<Payment>
+        all.push(...paged.items)
+        totalPages = paged.totalPages
+        p++
+      } while (p <= totalPages)
+
+      if (all.length === 0) {
+        toast('내려받을 수납 내역이 없습니다.')
+        return
+      }
+
+      all.sort((a, b) => a.paymentDate.localeCompare(b.paymentDate))
+
+      const esc = (v: unknown) => {
+        const t = String(v ?? '')
+        return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
+      }
+      const header = ['납부일자', '교우 성명', '학번/과', '구분', '금액(USD)', '납부수단', 'Ref#', '메모', '영수증']
+      const rows = all.map((x) => [
+        format(new Date(x.paymentDate), 'yyyy-MM-dd'),
+        x.memberName,
+        x.graduationInfo,
+        typeLabel(x.paymentType),
+        x.amount.toFixed(2),
+        methodLabel(x.paymentMethod),
+        x.transactionId || '',
+        x.purposeDetail || '',
+        x.receiptIssued ? '완료' : '미발행',
+      ])
+      const total = all.reduce((sum, x) => sum + x.amount, 0)
+      rows.push(['', '', '', `합계 (${all.length}건)`, total.toFixed(2), '', '', '', ''])
+
+      // 맨 앞의 BOM(\uFEFF)이 있어야 엑셀이 한글을 깨뜨리지 않고 연다.
+      const csv = '\uFEFF' + [header, ...rows].map((r) => r.map(esc).join(',')).join('\r\n')
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      const kind = typeFilter === 'ALL' ? '전체' : typeLabel(typeFilter).replace(/[+()]/g, '_')
+      a.href = url
+      a.download = `KU_Chicago_수납내역_${year}_${kind}.csv`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+      toast.success(`${all.length}건을 내려받았습니다.`)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || '다운로드에 실패했습니다.')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
@@ -92,12 +157,18 @@ export default function AdminPaymentsPage() {
             </button>
           ))}
         </div>
-        {canManagePayments && (
-          <button onClick={() => setShowAdd(true)}
-            className="text-sm text-white bg-crimson font-medium rounded-lg px-4 py-2 hover:bg-crimson-800">
-            + 수납 내역 등록
+        <div className="flex gap-2">
+          <button onClick={handleDownload} disabled={downloading}
+            className="text-sm text-gray-700 bg-white border border-gray-300 font-medium rounded-lg px-4 py-2 hover:border-crimson hover:text-crimson disabled:opacity-50">
+            {downloading ? '내려받는 중...' : '엑셀 다운로드'}
           </button>
-        )}
+          {canManagePayments && (
+            <button onClick={() => setShowAdd(true)}
+              className="text-sm text-white bg-crimson font-medium rounded-lg px-4 py-2 hover:bg-crimson-800">
+              + 수납 내역 등록
+            </button>
+          )}
+        </div>
       </div>
 
       {/* 내역 테이블 */}
