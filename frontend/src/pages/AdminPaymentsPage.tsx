@@ -184,7 +184,13 @@ function PaymentModal({ payment, onClose, onSaved }: { payment?: Payment; onClos
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    membersApi.getAll().then((res) => setMembers(res.data)).catch(() => {})
+    // 교우 선택 목록은 이름 가나다순 (같은 이름이면 학번 순)
+    membersApi.getAll()
+      .then((res) => setMembers(
+        [...res.data].sort((a: { name: string; entryYear: number }, b: { name: string; entryYear: number }) =>
+          a.name.localeCompare(b.name, 'ko') || a.entryYear - b.entryYear)
+      ))
+      .catch(() => {})
   }, [])
 
   const submit = async (e: React.FormEvent) => {
